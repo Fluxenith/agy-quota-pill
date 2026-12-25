@@ -103,6 +103,7 @@ enum I18n {
             case "menu.refresh": return "立即刷新"
             case "menu.resetInline": return "顯示 5h 倒數"
             case "menu.floatingPill": return "顯示桌面懸浮小膠囊"
+            case "menu.pillSize": return "懸浮條大小"
             case "menu.resetPos": return "重設懸浮條位置"
             case "menu.language": return "語言 / Language"
             case "menu.autostart": return "開機自動啟動"
@@ -134,6 +135,7 @@ enum I18n {
             case "menu.refresh": return "立即刷新"
             case "menu.resetInline": return "显示 5h 倒计时"
             case "menu.floatingPill": return "显示桌面悬浮小胶囊"
+            case "menu.pillSize": return "悬浮条大小"
             case "menu.resetPos": return "重置悬浮条位置"
             case "menu.language": return "语言 / Language"
             case "menu.autostart": return "开机自动启动"
@@ -165,6 +167,7 @@ enum I18n {
             case "menu.refresh": return "今すぐ更新"
             case "menu.resetInline": return "5時間カウントダウン表示"
             case "menu.floatingPill": return "フローティングバーを表示"
+            case "menu.pillSize": return "フローティングサイズ"
             case "menu.resetPos": return "フローティング位置をリセット"
             case "menu.language": return "言語 / Language"
             case "menu.autostart": return "ログイン時に自動起動"
@@ -196,6 +199,7 @@ enum I18n {
             case "menu.refresh": return "지금 새로고침"
             case "menu.resetInline": return "5시간 카운트다운 표시"
             case "menu.floatingPill": return "플로팅 바 표시"
+            case "menu.pillSize": return "플로팅 바 크기"
             case "menu.resetPos": return "플로팅 위치 초기화"
             case "menu.language": return "언어 / Language"
             case "menu.autostart": return "로그인 시 자동 시작"
@@ -231,6 +235,7 @@ enum I18n {
         case "menu.refresh": return "Refresh Now"
         case "menu.resetInline": return "Show 5h Countdown"
         case "menu.floatingPill": return "Show Floating Pill"
+        case "menu.pillSize": return "Floating Pill Size"
         case "menu.resetPos": return "Reset Floating Position"
         case "menu.language": return "Language"
         case "menu.autostart": return "Start at Login"
@@ -249,6 +254,10 @@ enum I18n {
 final class FloatingPillPanel: NSPanel {
     private let label = NSTextField(labelWithString: "G 5h --% 7d --%  |  C 5h --% 7d --%")
     private let container = NSView()
+    private var leadingConstraint: NSLayoutConstraint!
+    private var trailingConstraint: NSLayoutConstraint!
+    private var topConstraint: NSLayoutConstraint!
+    private var bottomConstraint: NSLayoutConstraint!
     var onPositionChanged: ((NSPoint) -> Void)?
 
     init() {
@@ -280,19 +289,28 @@ final class FloatingPillPanel: NSPanel {
         label.translatesAutoresizingMaskIntoConstraints = false
 
         container.addSubview(label)
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 11),
-            label.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -11),
-            label.topAnchor.constraint(equalTo: container.topAnchor, constant: 5),
-            label.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -5)
-        ])
+        leadingConstraint = label.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 11)
+        trailingConstraint = label.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -11)
+        topConstraint = label.topAnchor.constraint(equalTo: container.topAnchor, constant: 5)
+        bottomConstraint = label.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -5)
+        NSLayoutConstraint.activate([leadingConstraint, trailingConstraint, topConstraint, bottomConstraint])
 
         contentView = container
     }
 
-    func update(attributedText: NSAttributedString, tooltip: String) {
+    func update(attributedText: NSAttributedString, tooltip: String, scale: CGFloat) {
+        let s = max(0.70, min(2.0, scale))
+        let padX = round(11.0 * s)
+        let padY = round(5.0 * s)
+        leadingConstraint.constant = padX
+        trailingConstraint.constant = -padX
+        topConstraint.constant = padY
+        bottomConstraint.constant = -padY
+        container.layer?.cornerRadius = round(12.0 * s)
+
         label.attributedStringValue = attributedText
         container.toolTip = tooltip
+        container.layoutSubtreeIfNeeded()
         let fitting = container.fittingSize
         let newSize = NSSize(width: ceil(fitting.width), height: ceil(fitting.height))
         if abs(frame.size.width - newSize.width) > 1 || abs(frame.size.height - newSize.height) > 1 {
@@ -331,7 +349,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let defaults = UserDefaults.standard
     private let keyShowResetInline = "showResetInline"
     private let keyShowFloatingPill = "showFloatingPill"
+    private let keyPillScale = "pillScale"
     private let keyLanguage = "language"
+    private let pillScales: [Double] = [0.75, 0.85, 1.0, 1.15, 1.30, 1.50, 1.80]
     private let keyPillX = "pillX"
     private let keyPillY = "pillY"
     private let keyHasPillPos = "hasPillPos"
@@ -346,6 +366,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var showFloatingPill: Bool {
         get { defaults.object(forKey: keyShowFloatingPill) as? Bool ?? false }
         set { defaults.set(newValue, forKey: keyShowFloatingPill) }
+    }
+
+    private var pillScale: Double {
+        get {
+            let v = defaults.double(forKey: keyPillScale)
+            return v > 0 ? max(0.70, min(2.0, v)) : 1.0
+        }
+        set { defaults.set(max(0.70, min(2.0, newValue)), forKey: keyPillScale) }
     }
 
     private var languagePref: String {
@@ -598,12 +626,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             : NSColor(calibratedRed: 0.08, green: 0.58, blue: 0.26, alpha: 1.0)
     }
 
-    private func buildAttributedLine(forDarkBackground dark: Bool) -> NSAttributedString {
+    private func buildAttributedLine(forDarkBackground dark: Bool, scale: CGFloat = 1.0) -> NSAttributedString {
         let lang = activeLang
         let wkLabel = I18n.t(lang, "pill.week")
         let result = NSMutableAttributedString()
-        let boldFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .bold)
-        let mutedFont = NSFont.systemFont(ofSize: 10.5, weight: .regular)
+        let boldFont = NSFont.monospacedDigitSystemFont(ofSize: 12.0 * scale, weight: .bold)
+        let mutedFont = NSFont.systemFont(ofSize: 10.5 * scale, weight: .regular)
         let mutedColor = dark ? NSColor(calibratedWhite: 0.60, alpha: 1.0) : .secondaryLabelColor
         let sepColor = dark ? NSColor(calibratedWhite: 1.0, alpha: 0.25) : NSColor(calibratedWhite: 0.0, alpha: 0.22)
         let gColor = dark
@@ -683,7 +711,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.toolTip = tooltip
         }
         if let pill = pillPanel, pill.isVisible {
-            pill.update(attributedText: buildAttributedLine(forDarkBackground: true), tooltip: tooltip)
+            let sc = CGFloat(pillScale)
+            pill.update(
+                attributedText: buildAttributedLine(forDarkBackground: true, scale: sc),
+                tooltip: tooltip,
+                scale: sc
+            )
         }
         rebuildMenu()
     }
@@ -737,6 +770,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(pillToggle)
 
         if showFloatingPill {
+            let sizeMenuItem = NSMenuItem(title: I18n.t(lang, "menu.pillSize"), action: nil, keyEquivalent: "")
+            let sizeSubmenu = NSMenu()
+            for sc in pillScales {
+                let sub = NSMenuItem(
+                    title: "\(Int((sc * 100.0).rounded()))%",
+                    action: #selector(handleSelectPillScale(_:)),
+                    keyEquivalent: ""
+                )
+                sub.target = self
+                sub.representedObject = NSNumber(value: sc)
+                sub.state = abs(pillScale - sc) < 0.03 ? .on : .off
+                sizeSubmenu.addItem(sub)
+            }
+            sizeMenuItem.submenu = sizeSubmenu
+            menu.addItem(sizeMenuItem)
+
             let resetPos = NSMenuItem(title: I18n.t(lang, "menu.resetPos"), action: #selector(handleResetPillPosition), keyEquivalent: "")
             resetPos.target = self
             menu.addItem(resetPos)
@@ -790,7 +839,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 panel.placeDefaultPosition()
             }
         }
-        pillPanel?.update(attributedText: buildAttributedLine(forDarkBackground: true), tooltip: buildTooltip())
+        let sc = CGFloat(pillScale)
+        pillPanel?.update(
+            attributedText: buildAttributedLine(forDarkBackground: true, scale: sc),
+            tooltip: buildTooltip(),
+            scale: sc
+        )
         pillPanel?.orderFrontRegardless()
     }
 
@@ -852,6 +906,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func handleResetPillPosition() {
         defaults.set(false, forKey: keyHasPillPos)
         pillPanel?.placeDefaultPosition()
+    }
+
+    @objc private func handleSelectPillScale(_ sender: NSMenuItem) {
+        if let num = sender.representedObject as? NSNumber {
+            pillScale = num.doubleValue
+            renderUI()
+        }
     }
 
     @objc private func handleSelectLanguage(_ sender: NSMenuItem) {

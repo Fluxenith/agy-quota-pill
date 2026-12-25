@@ -47,7 +47,7 @@ Install the official [Antigravity CLI (`agy`)](https://antigravity.google/docs/g
   - **Hover**: View full local reset timestamps for all 4 buckets.
   - **Left-drag**: Move anywhere across single or multi-monitor setups (position saved automatically).
   - **Mouse wheel**: Scale size (`0.75x` – `1.80x`).
-  - **Right-click** (pill or tray icon): Refresh now, toggle 5h countdown, opacity, language, always-on-top, reset position, or one-click **Start with Windows**.
+  - **Right-click** (pill or tray icon): Refresh now, toggle 5h countdown, **size** (`75%`–`180%`), opacity, language, always-on-top, reset position, or one-click **Start with Windows**.
 
 ### macOS (macOS 12+)
 

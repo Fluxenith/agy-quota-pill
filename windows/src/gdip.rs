@@ -310,7 +310,7 @@ pub fn render_pill_window(
     state: &QuotaSnapshot,
 ) -> (i32, i32) {
     let dpi_scale = (dpi.max(96) as f32) / 96.0;
-    let s = (scale.clamp(0.75, 1.8) as f32) * dpi_scale;
+    let s = (scale.clamp(0.70, 2.0) as f32) * dpi_scale;
 
     let g5 = state.g5h_pct.map(|v| format!("{v}%")).unwrap_or_else(|| "--%".to_string());
     let gw = state.gwk_pct.map(|v| format!("{v}%")).unwrap_or_else(|| "--%".to_string());

@@ -72,8 +72,10 @@ const CMD_TOGGLE_VIS: u32 = 1006;
 const CMD_EXIT: u32 = 1007;
 const CMD_OPACITY_BASE: u32 = 1100; // 1100..1103
 const CMD_LANG_BASE: u32 = 1200; // 1200..1205
+const CMD_SCALE_BASE: u32 = 1300; // 1300..1306
 
 const OPACITIES: &[f64] = &[1.0, 0.92, 0.80, 0.65];
+const SCALES: &[f64] = &[0.75, 0.85, 1.0, 1.15, 1.30, 1.50, 1.80];
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -195,7 +197,7 @@ fn load_config(path: &PathBuf) -> AppConfig {
         .ok()
         .and_then(|s| serde_json::from_str::<AppConfig>(&s).ok())
         .map(|mut c| {
-            c.scale = c.scale.clamp(0.75, 1.8);
+            c.scale = c.scale.clamp(0.70, 2.0);
             c.opacity = c.opacity.clamp(0.45, 1.0);
             c.poll_seconds = c.poll_seconds.max(30);
             c
@@ -467,8 +469,15 @@ impl AppState {
         let lang = self.lang();
         unsafe {
             let hmenu = CreatePopupMenu();
+            let hscale = CreatePopupMenu();
             let hopacity = CreatePopupMenu();
             let hlang = CreatePopupMenu();
+
+            for (idx, &sc) in SCALES.iter().enumerate() {
+                let lbl = to_wide(&format!("{}%", (sc * 100.0).round() as i32));
+                let flags = MF_STRING | if (self.config.scale - sc).abs() < 0.03 { MF_CHECKED } else { 0 };
+                AppendMenuW(hscale, flags, (CMD_SCALE_BASE + idx as u32) as usize, lbl.as_ptr());
+            }
 
             for (idx, &op) in OPACITIES.iter().enumerate() {
                 let lbl = to_wide(&format!("{}%", (op * 100.0).round() as i32));
@@ -492,6 +501,9 @@ impl AppState {
             AppendMenuW(hmenu, MF_SEPARATOR, 0, null());
             add(CMD_TOGGLE_RESET, "menu.resetInline", self.config.show_reset_inline);
             add(CMD_TOGGLE_TOPMOST, "menu.topmost", self.config.topmost);
+
+            let sz_lbl = to_wide(i18n::t(lang, "menu.size"));
+            AppendMenuW(hmenu, MF_POPUP, hscale as usize, sz_lbl.as_ptr());
 
             let op_lbl = to_wide(i18n::t(lang, "menu.opacity"));
             AppendMenuW(hmenu, MF_POPUP, hopacity as usize, op_lbl.as_ptr());
@@ -539,6 +551,14 @@ impl AppState {
             self.toggle_visibility();
         } else if cmd == CMD_EXIT {
             return true;
+        } else if (CMD_SCALE_BASE..CMD_SCALE_BASE + SCALES.len() as u32).contains(&cmd) {
+            let idx = (cmd - CMD_SCALE_BASE) as usize;
+            self.config.scale = SCALES[idx];
+            save_config(&self.config_path, &self.config);
+            self.render();
+            if self.auto_positioned {
+                self.place_default_position();
+            }
         } else if (CMD_OPACITY_BASE..CMD_OPACITY_BASE + OPACITIES.len() as u32).contains(&cmd) {
             let idx = (cmd - CMD_OPACITY_BASE) as usize;
             self.config.opacity = OPACITIES[idx];
@@ -744,7 +764,7 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             WM_MOUSEWHEEL => {
                 let delta = ((wparam >> 16) as u16) as i16;
                 let step = if delta > 0 { 0.08 } else { -0.08 };
-                app.config.scale = ((app.config.scale + step).clamp(0.75, 1.8) * 100.0).round() / 100.0;
+                app.config.scale = ((app.config.scale + step).clamp(0.70, 2.0) * 100.0).round() / 100.0;
                 save_config(&app.config_path, &app.config);
                 app.render();
                 if app.auto_positioned {
