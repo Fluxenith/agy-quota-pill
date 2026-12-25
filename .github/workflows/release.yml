@@ -1,0 +1,96 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows (Rust)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Build release binary
+        working-directory: windows
+        run: cargo build --release --locked
+
+      - name: Prepare artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item windows/target/release/AgyQuotaPill.exe dist/AgyQuotaPill-windows-x64.exe
+          (Get-FileHash dist/AgyQuotaPill-windows-x64.exe -Algorithm SHA256).Hash.ToLower() + "  AgyQuotaPill-windows-x64.exe" |
+            Set-Content -Path dist/AgyQuotaPill-windows-x64.exe.sha256 -Encoding ASCII
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: dist/*
+
+  build-macos:
+    name: Build macOS (Swift Universal)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build universal AgyQuotaBar.app
+        run: |
+          mkdir -p build/AgyQuotaBar.app/Contents/MacOS dist
+          swiftc -O -target arm64-apple-macos12.0 -framework Cocoa mac/AgyQuotaBar.swift -o build/AgyQuotaBar-arm64
+          swiftc -O -target x86_64-apple-macos12.0 -framework Cocoa mac/AgyQuotaBar.swift -o build/AgyQuotaBar-x86_64
+          lipo -create build/AgyQuotaBar-arm64 build/AgyQuotaBar-x86_64 -output build/AgyQuotaBar.app/Contents/MacOS/AgyQuotaBar
+          cat > build/AgyQuotaBar.app/Contents/Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>CFBundleExecutable</key>
+              <string>AgyQuotaBar</string>
+              <key>CFBundleIdentifier</key>
+              <string>com.fluxenith.agy-quota-pill</string>
+              <key>CFBundleName</key>
+              <string>AgyQuotaBar</string>
+              <key>CFBundlePackageType</key>
+              <string>APPL</string>
+              <key>CFBundleShortVersionString</key>
+              <string>1.0.0</string>
+              <key>LSUIElement</key>
+              <true/>
+          </dict>
+          </plist>
+          PLIST
+          ditto -c -k --keepParent build/AgyQuotaBar.app dist/AgyQuotaBar-macos-universal.zip
+          (cd dist && shasum -a 256 AgyQuotaBar-macos-universal.zip > AgyQuotaBar-macos-universal.zip.sha256)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-release
+          path: dist/*
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: artifacts/*

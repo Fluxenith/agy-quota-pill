@@ -1,0 +1,14 @@
+# Rust build artifacts
+windows/target/
+
+# Local binaries & runtime state
+*.exe
+*.lnk
+config.json
+pill.log
+
+# macOS build artifacts & OS junk
+mac/build/
+mac/*.app/
+.DS_Store
+Thumbs.db
