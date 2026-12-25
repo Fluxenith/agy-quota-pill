@@ -6,9 +6,7 @@
 
 直接通过官方 `agy usage --json` CLI（零 token 消耗、不直接读取凭证文件）同时显示 **Gemini** 与 **Claude / GPT** 的 **5 小时与每周剩余额度**及实时重置倒计时。
 
-```text
-G 5h 95% (4h47m) 周 82%  |  C 5h 100% 周 100%
-```
+![agy-quota-pill preview](assets/preview.png)
 
 ## 主要特性
 

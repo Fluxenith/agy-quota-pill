@@ -6,9 +6,7 @@
 
 公式の `agy usage --json` CLI のみを使用し（トークン消費ゼロ・認証情報ファイルの直接読み取りなし）、**Gemini** と **Claude / GPT** 両グループの **5時間枠および週間枠の残りクォータ** とリセットカウントダウンをリアルタイムで表示します。
 
-```text
-G 5h 95% (4h47m) 週 82%  |  C 5h 100% 週 100%
-```
+![agy-quota-pill preview](assets/preview.png)
 
 ## 主な特徴
 

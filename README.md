@@ -6,9 +6,7 @@ Ultra-lightweight, zero-click, always-visible Antigravity model quota monitor fo
 
 Displays remaining **5-hour** and **weekly** quotas (with live reset countdowns) for both **Gemini** and **Claude / GPT** model groups, backed exclusively by the official `agy usage --json` CLI (zero token usage, no direct credential file reading).
 
-```text
-G 5h 95% (4h47m) 7d 82%  |  C 5h 100% 7d 100%
-```
+![agy-quota-pill preview](assets/preview.png)
 
 ## Highlights
 

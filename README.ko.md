@@ -6,9 +6,7 @@
 
 공식 `agy usage --json` CLI만 사용하여(토큰 소모 0, 인증 파일 직접 접근 없음) **Gemini** 및 **Claude / GPT** 모델 그룹의 **5시간 및 주간 잔여 할당량**과 초기화 카운트다운을 한눈에 보여줍니다.
 
-```text
-G 5h 95% (4h47m) 주 82%  |  C 5h 100% 주 100%
-```
+![agy-quota-pill preview](assets/preview.png)
 
 ## 주요 특징
 
