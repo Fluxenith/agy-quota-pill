@@ -158,9 +158,13 @@ pub fn format_countdown_short(reset_unix: Option<i64>) -> String {
     }
     let total_mins = (rem + 59) / 60;
     if total_mins >= 1440 {
-        format!("{}d{}h", total_mins / 1440, (total_mins % 1440) / 60)
+        let d = total_mins / 1440;
+        let h = (total_mins % 1440) / 60;
+        if h > 0 { format!("{d}d{h}h") } else { format!("{d}d") }
     } else if total_mins >= 60 {
-        format!("{}h{}m", total_mins / 60, total_mins % 60)
+        let h = total_mins / 60;
+        let m = total_mins % 60;
+        if m > 0 { format!("{h}h{m}m") } else { format!("{h}h") }
     } else {
         format!("{}m", total_mins.max(1))
     }

@@ -65,6 +65,7 @@ const TIMER_UI: usize = 2;
 // Menu command IDs
 const CMD_REFRESH: u32 = 1001;
 const CMD_TOGGLE_RESET: u32 = 1002;
+const CMD_TOGGLE_WEEKLY_RESET: u32 = 1008;
 const CMD_TOGGLE_TOPMOST: u32 = 1003;
 const CMD_RESET_POS: u32 = 1004;
 const CMD_TOGGLE_AUTOSTART: u32 = 1005;
@@ -90,6 +91,8 @@ struct AppConfig {
     topmost: bool,
     #[serde(default = "default_true")]
     show_reset_inline: bool,
+    #[serde(default = "default_true")]
+    show_weekly_reset_inline: bool,
     #[serde(default = "default_poll")]
     poll_seconds: u32,
     #[serde(default = "default_lang")]
@@ -111,6 +114,7 @@ impl Default for AppConfig {
             opacity: default_opacity(),
             topmost: true,
             show_reset_inline: true,
+            show_weekly_reset_inline: true,
             poll_seconds: 60,
             language: default_lang(),
         }
@@ -375,6 +379,7 @@ impl AppState {
             self.config.scale,
             self.config.opacity,
             self.config.show_reset_inline,
+            self.config.show_weekly_reset_inline,
             self.lang(),
             &self.quota,
         );
@@ -500,6 +505,7 @@ impl AppState {
             add(CMD_REFRESH, "menu.refresh", false);
             AppendMenuW(hmenu, MF_SEPARATOR, 0, null());
             add(CMD_TOGGLE_RESET, "menu.resetInline", self.config.show_reset_inline);
+            add(CMD_TOGGLE_WEEKLY_RESET, "menu.weeklyResetInline", self.config.show_weekly_reset_inline);
             add(CMD_TOGGLE_TOPMOST, "menu.topmost", self.config.topmost);
 
             let sz_lbl = to_wide(i18n::t(lang, "menu.size"));
@@ -530,6 +536,13 @@ impl AppState {
             self.trigger_poll();
         } else if cmd == CMD_TOGGLE_RESET {
             self.config.show_reset_inline = !self.config.show_reset_inline;
+            save_config(&self.config_path, &self.config);
+            self.render();
+            if self.auto_positioned {
+                self.place_default_position();
+            }
+        } else if cmd == CMD_TOGGLE_WEEKLY_RESET {
+            self.config.show_weekly_reset_inline = !self.config.show_weekly_reset_inline;
             save_config(&self.config_path, &self.config);
             self.render();
             if self.auto_positioned {

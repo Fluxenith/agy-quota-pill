@@ -102,6 +102,7 @@ enum I18n {
             case "unit.m": return "%d分"
             case "menu.refresh": return "立即刷新"
             case "menu.resetInline": return "顯示 5h 倒數"
+            case "menu.weeklyResetInline": return "顯示每週倒數"
             case "menu.floatingPill": return "顯示桌面懸浮小膠囊"
             case "menu.pillSize": return "懸浮條大小"
             case "menu.resetPos": return "重設懸浮條位置"
@@ -134,6 +135,7 @@ enum I18n {
             case "unit.m": return "%d分"
             case "menu.refresh": return "立即刷新"
             case "menu.resetInline": return "显示 5h 倒计时"
+            case "menu.weeklyResetInline": return "显示每周倒计时"
             case "menu.floatingPill": return "显示桌面悬浮小胶囊"
             case "menu.pillSize": return "悬浮条大小"
             case "menu.resetPos": return "重置悬浮条位置"
@@ -166,6 +168,7 @@ enum I18n {
             case "unit.m": return "%d分"
             case "menu.refresh": return "今すぐ更新"
             case "menu.resetInline": return "5時間カウントダウン表示"
+            case "menu.weeklyResetInline": return "週間カウントダウン表示"
             case "menu.floatingPill": return "フローティングバーを表示"
             case "menu.pillSize": return "フローティングサイズ"
             case "menu.resetPos": return "フローティング位置をリセット"
@@ -198,6 +201,7 @@ enum I18n {
             case "unit.m": return "%d분"
             case "menu.refresh": return "지금 새로고침"
             case "menu.resetInline": return "5시간 카운트다운 표시"
+            case "menu.weeklyResetInline": return "주간 카운트다운 표시"
             case "menu.floatingPill": return "플로팅 바 표시"
             case "menu.pillSize": return "플로팅 바 크기"
             case "menu.resetPos": return "플로팅 위치 초기화"
@@ -234,6 +238,7 @@ enum I18n {
         case "unit.m": return "%dm"
         case "menu.refresh": return "Refresh Now"
         case "menu.resetInline": return "Show 5h Countdown"
+        case "menu.weeklyResetInline": return "Show Weekly Countdown"
         case "menu.floatingPill": return "Show Floating Pill"
         case "menu.pillSize": return "Floating Pill Size"
         case "menu.resetPos": return "Reset Floating Position"
@@ -348,6 +353,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private let defaults = UserDefaults.standard
     private let keyShowResetInline = "showResetInline"
+    private let keyShowWeeklyResetInline = "showWeeklyResetInline"
     private let keyShowFloatingPill = "showFloatingPill"
     private let keyPillScale = "pillScale"
     private let keyLanguage = "language"
@@ -361,6 +367,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var showResetInline: Bool {
         get { defaults.object(forKey: keyShowResetInline) as? Bool ?? true }
         set { defaults.set(newValue, forKey: keyShowResetInline) }
+    }
+
+    private var showWeeklyResetInline: Bool {
+        get { defaults.object(forKey: keyShowWeeklyResetInline) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: keyShowWeeklyResetInline) }
     }
 
     private var showFloatingPill: Bool {
@@ -579,10 +590,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if secs <= 0 { return "0m" }
         let totalMins = Int(ceil(secs / 60.0))
         if totalMins >= 1440 {
-            return "\(totalMins / 1440)d\((totalMins % 1440) / 60)h"
+            let d = totalMins / 1440
+            let h = (totalMins % 1440) / 60
+            return h > 0 ? "\(d)d\(h)h" : "\(d)d"
         }
         if totalMins >= 60 {
-            return "\(totalMins / 60)h\(totalMins % 60)m"
+            let h = totalMins / 60
+            let m = totalMins % 60
+            return m > 0 ? "\(h)h\(m)m" : "\(h)h"
         }
         return "\(max(1, totalMins))m"
     }
@@ -662,6 +677,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         add(" \(wkLabel) ", font: mutedFont, color: mutedColor)
         add(gwText, font: boldFont, color: quotaColor(state.gWkPct, forDarkBackground: dark))
+        if showWeeklyResetInline {
+            let s = shortCountdown(state.gWkReset)
+            if !s.isEmpty { add(" (\(s))", font: mutedFont, color: mutedColor) }
+        }
 
         add("  |  ", font: mutedFont, color: sepColor)
 
@@ -674,6 +693,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         add(" \(wkLabel) ", font: mutedFont, color: mutedColor)
         add(cwText, font: boldFont, color: quotaColor(state.cWkPct, forDarkBackground: dark))
+        if showWeeklyResetInline {
+            let s = shortCountdown(state.cWkReset)
+            if !s.isEmpty { add(" (\(s))", font: mutedFont, color: mutedColor) }
+        }
 
         return result
     }
@@ -763,6 +786,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         resetToggle.target = self
         resetToggle.state = showResetInline ? .on : .off
         menu.addItem(resetToggle)
+
+        let weeklyResetToggle = NSMenuItem(title: I18n.t(lang, "menu.weeklyResetInline"), action: #selector(handleToggleWeeklyResetInline), keyEquivalent: "")
+        weeklyResetToggle.target = self
+        weeklyResetToggle.state = showWeeklyResetInline ? .on : .off
+        menu.addItem(weeklyResetToggle)
 
         let pillToggle = NSMenuItem(title: I18n.t(lang, "menu.floatingPill"), action: #selector(handleToggleFloatingPill), keyEquivalent: "")
         pillToggle.target = self
@@ -890,6 +918,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func handleToggleResetInline() {
         showResetInline.toggle()
+        renderUI()
+    }
+
+    @objc private func handleToggleWeeklyResetInline() {
+        showWeeklyResetInline.toggle()
         renderUI()
     }
 

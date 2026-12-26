@@ -306,6 +306,7 @@ pub fn render_pill_window(
     scale: f64,
     opacity: f64,
     show_reset_inline: bool,
+    show_weekly_reset_inline: bool,
     lang: Lang,
     state: &QuotaSnapshot,
 ) -> (i32, i32) {
@@ -321,8 +322,18 @@ pub fn render_pill_window(
     } else {
         String::new()
     };
+    let gw_reset = if show_weekly_reset_inline {
+        quota::format_countdown_short(state.gwk_reset_unix)
+    } else {
+        String::new()
+    };
     let c_reset = if show_reset_inline {
         quota::format_countdown_short(state.c5h_reset_unix)
+    } else {
+        String::new()
+    };
+    let cw_reset = if show_weekly_reset_inline {
+        quota::format_countdown_short(state.cwk_reset_unix)
     } else {
         String::new()
     };
@@ -332,7 +343,7 @@ pub fn render_pill_window(
     let c_gemini = argb(255, 96, 165, 250);
     let c_claude = argb(255, 251, 146, 60);
 
-    let mut tokens: Vec<Token> = Vec::with_capacity(14);
+    let mut tokens: Vec<Token> = Vec::with_capacity(16);
     tokens.push(Token { text: "G".into(), font_kind: 0, color: c_gemini, margin_left: 0.0, offset_y: 0.0, is_divider: false });
     tokens.push(Token { text: "5h".into(), font_kind: 1, color: c_muted, margin_left: 4.0 * s, offset_y: 0.8 * s, is_divider: false });
     tokens.push(Token { text: g5, font_kind: 3, color: quota_argb(state.g5h_pct), margin_left: 3.0 * s, offset_y: 0.0, is_divider: false });
@@ -341,6 +352,9 @@ pub fn render_pill_window(
     }
     tokens.push(Token { text: wk_label.clone(), font_kind: 2, color: c_muted, margin_left: 7.0 * s, offset_y: 0.5 * s, is_divider: false });
     tokens.push(Token { text: gw, font_kind: 3, color: quota_argb(state.gwk_pct), margin_left: 3.0 * s, offset_y: 0.0, is_divider: false });
+    if !gw_reset.is_empty() {
+        tokens.push(Token { text: format!("({gw_reset})"), font_kind: 1, color: c_muted, margin_left: 3.0 * s, offset_y: 0.6 * s, is_divider: false });
+    }
 
     tokens.push(Token { text: String::new(), font_kind: 0, color: 0, margin_left: 8.0 * s, offset_y: 0.0, is_divider: true });
 
@@ -352,6 +366,9 @@ pub fn render_pill_window(
     }
     tokens.push(Token { text: wk_label, font_kind: 2, color: c_muted, margin_left: 7.0 * s, offset_y: 0.5 * s, is_divider: false });
     tokens.push(Token { text: cw, font_kind: 3, color: quota_argb(state.cwk_pct), margin_left: 3.0 * s, offset_y: 0.0, is_divider: false });
+    if !cw_reset.is_empty() {
+        tokens.push(Token { text: format!("({cw_reset})"), font_kind: 1, color: c_muted, margin_left: 3.0 * s, offset_y: 0.6 * s, is_divider: false });
+    }
 
     unsafe {
         let (fam_badge, f_badge) = create_font("Segoe UI", 9.5 * s, FONT_STYLE_BOLD, UNIT_POINT);
