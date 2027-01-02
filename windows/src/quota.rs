@@ -37,6 +37,24 @@ struct AgyQuotaBucket {
     reset_time: Option<String>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ResetFormat {
+    DateTime,
+    Countdown,
+}
+
+pub const RESET_FORMAT_CODES: &[&str] = &["datetime", "countdown"];
+
+impl ResetFormat {
+    pub fn from_str(s: &str) -> Self {
+        if s.eq_ignore_ascii_case("countdown") {
+            Self::Countdown
+        } else {
+            Self::DateTime
+        }
+    }
+}
+
 #[derive(Clone, Default)]
 pub struct QuotaSnapshot {
     pub g5h_pct: Option<i32>,
@@ -91,36 +109,80 @@ pub fn now_local_timestamp() -> String {
     )
 }
 
-/// Convert Unix UTC seconds to local "MM/DD HH:MM" via Win32 timezone rules.
-pub fn format_unix_local_mmdd_hhmm(unix_secs: i64) -> String {
+fn unix_to_local_systemtime(unix_secs: i64) -> Option<SYSTEMTIME> {
+    if unix_secs < -11_644_473_600 {
+        return None;
+    }
     // Windows FILETIME epoch is 1601-01-01 (11644473600 seconds before 1970-01-01), in 100ns ticks.
     let ticks = (unix_secs.saturating_add(11_644_473_600) as u64).saturating_mul(10_000_000);
     let utc_ft = FILETIME {
         dwLowDateTime: (ticks & 0xFFFF_FFFF) as u32,
         dwHighDateTime: (ticks >> 32) as u32,
     };
-    let mut utc_st = SYSTEMTIME {
-        wYear: 0,
-        wMonth: 0,
-        wDayOfWeek: 0,
-        wDay: 0,
-        wHour: 0,
-        wMinute: 0,
-        wSecond: 0,
-        wMilliseconds: 0,
-    };
+    let mut utc_st: SYSTEMTIME = unsafe { std::mem::zeroed() };
     let mut local_st = utc_st;
     unsafe {
         if FileTimeToSystemTime(&utc_ft, &mut utc_st) != 0
             && SystemTimeToTzSpecificLocalTime(null(), &utc_st, &mut local_st) != 0
         {
-            return format!(
-                "{:02}/{:02} {:02}:{:02}",
-                local_st.wMonth, local_st.wDay, local_st.wHour, local_st.wMinute
-            );
+            return Some(local_st);
         }
     }
-    "--/-- --:--".to_string()
+    None
+}
+
+fn format_local_st_compact(
+    local_st: &SYSTEMTIME,
+    now_st: &SYSTEMTIME,
+    omit_date_if_today: bool,
+) -> String {
+    if omit_date_if_today
+        && local_st.wYear == now_st.wYear
+        && local_st.wMonth == now_st.wMonth
+        && local_st.wDay == now_st.wDay
+    {
+        format!("{:02}:{:02}", local_st.wHour, local_st.wMinute)
+    } else {
+        format!(
+            "{:02}/{:02} {:02}:{:02}",
+            local_st.wMonth, local_st.wDay, local_st.wHour, local_st.wMinute
+        )
+    }
+}
+
+/// Convert Unix UTC seconds to local "MM/DD HH:MM" via Win32 timezone rules.
+pub fn format_unix_local_mmdd_hhmm(unix_secs: i64) -> String {
+    match unix_to_local_systemtime(unix_secs) {
+        Some(local_st) => format!(
+            "{:02}/{:02} {:02}:{:02}",
+            local_st.wMonth, local_st.wDay, local_st.wHour, local_st.wMinute
+        ),
+        None => "--/-- --:--".to_string(),
+    }
+}
+
+/// Format reset time for compact inline pill display ("HH:MM" for same-day 5h, "MM/DD HH:MM" otherwise).
+pub fn format_reset_datetime_short(reset_unix: Option<i64>, omit_date_if_today: bool) -> String {
+    let Some(target) = reset_unix else {
+        return String::new();
+    };
+    let Some(local_st) = unix_to_local_systemtime(target) else {
+        return String::new();
+    };
+    let mut now_st: SYSTEMTIME = unsafe { std::mem::zeroed() };
+    unsafe { GetLocalTime(&mut now_st) };
+    format_local_st_compact(&local_st, &now_st, omit_date_if_today)
+}
+
+pub fn format_reset_inline(
+    reset_unix: Option<i64>,
+    fmt: ResetFormat,
+    omit_date_if_today: bool,
+) -> String {
+    match fmt {
+        ResetFormat::Countdown => format_countdown_short(reset_unix),
+        ResetFormat::DateTime => format_reset_datetime_short(reset_unix, omit_date_if_today),
+    }
 }
 
 /// Parse ISO-8601 UTC timestamp like "2026-12-27T00:25:15Z" or with fractional seconds.
@@ -239,4 +301,54 @@ pub fn parse_usage_json(raw: &str, lang: Lang) -> Result<QuotaSnapshot, String> 
     }
     snap.updated_hhmmss = Some(now_local_hhmmss());
     Ok(snap)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn st(year: u16, month: u16, day: u16, hour: u16, minute: u16) -> SYSTEMTIME {
+        SYSTEMTIME {
+            wYear: year,
+            wMonth: month,
+            wDayOfWeek: 0,
+            wDay: day,
+            wHour: hour,
+            wMinute: minute,
+            wSecond: 0,
+            wMilliseconds: 0,
+        }
+    }
+
+    #[test]
+    fn compact_same_day_5h_omits_date() {
+        let now = st(2027, 1, 2, 16, 49);
+        let reset = st(2027, 1, 2, 21, 32);
+        assert_eq!(format_local_st_compact(&reset, &now, true), "21:32");
+    }
+
+    #[test]
+    fn compact_cross_day_5h_keeps_date() {
+        let now = st(2027, 1, 2, 22, 15);
+        let reset = st(2027, 1, 3, 2, 43);
+        assert_eq!(format_local_st_compact(&reset, &now, true), "01/03 02:43");
+    }
+
+    #[test]
+    fn compact_weekly_always_includes_date() {
+        let now = st(2027, 1, 2, 16, 49);
+        let same_day = st(2027, 1, 2, 22, 0);
+        let later_week = st(2027, 1, 7, 18, 49);
+        assert_eq!(format_local_st_compact(&same_day, &now, false), "01/02 22:00");
+        assert_eq!(format_local_st_compact(&later_week, &now, false), "01/07 18:49");
+    }
+
+    #[test]
+    fn reset_format_parsing_and_none() {
+        assert_eq!(ResetFormat::from_str("datetime"), ResetFormat::DateTime);
+        assert_eq!(ResetFormat::from_str("countdown"), ResetFormat::Countdown);
+        assert_eq!(ResetFormat::from_str("unknown"), ResetFormat::DateTime);
+        assert_eq!(format_reset_inline(None, ResetFormat::DateTime, true), "");
+        assert_eq!(format_reset_inline(None, ResetFormat::Countdown, false), "");
+    }
 }

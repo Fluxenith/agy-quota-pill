@@ -307,6 +307,7 @@ pub fn render_pill_window(
     opacity: f64,
     show_reset_inline: bool,
     show_weekly_reset_inline: bool,
+    reset_format: quota::ResetFormat,
     lang: Lang,
     state: &QuotaSnapshot,
 ) -> (i32, i32) {
@@ -318,22 +319,22 @@ pub fn render_pill_window(
     let c5 = state.c5h_pct.map(|v| format!("{v}%")).unwrap_or_else(|| "--%".to_string());
     let cw = state.cwk_pct.map(|v| format!("{v}%")).unwrap_or_else(|| "--%".to_string());
     let g_reset = if show_reset_inline {
-        quota::format_countdown_short(state.g5h_reset_unix)
+        quota::format_reset_inline(state.g5h_reset_unix, reset_format, true)
     } else {
         String::new()
     };
     let gw_reset = if show_weekly_reset_inline {
-        quota::format_countdown_short(state.gwk_reset_unix)
+        quota::format_reset_inline(state.gwk_reset_unix, reset_format, false)
     } else {
         String::new()
     };
     let c_reset = if show_reset_inline {
-        quota::format_countdown_short(state.c5h_reset_unix)
+        quota::format_reset_inline(state.c5h_reset_unix, reset_format, true)
     } else {
         String::new()
     };
     let cw_reset = if show_weekly_reset_inline {
-        quota::format_countdown_short(state.cwk_reset_unix)
+        quota::format_reset_inline(state.cwk_reset_unix, reset_format, false)
     } else {
         String::new()
     };

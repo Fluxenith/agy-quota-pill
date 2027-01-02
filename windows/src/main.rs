@@ -74,6 +74,7 @@ const CMD_EXIT: u32 = 1007;
 const CMD_OPACITY_BASE: u32 = 1100; // 1100..1103
 const CMD_LANG_BASE: u32 = 1200; // 1200..1205
 const CMD_SCALE_BASE: u32 = 1300; // 1300..1306
+const CMD_RESET_FMT_BASE: u32 = 1400; // 1400..1401
 
 const OPACITIES: &[f64] = &[1.0, 0.92, 0.80, 0.65];
 const SCALES: &[f64] = &[0.75, 0.85, 1.0, 1.15, 1.30, 1.50, 1.80];
@@ -93,6 +94,8 @@ struct AppConfig {
     show_reset_inline: bool,
     #[serde(default = "default_true")]
     show_weekly_reset_inline: bool,
+    #[serde(default = "default_reset_format")]
+    reset_format: String,
     #[serde(default = "default_poll")]
     poll_seconds: u32,
     #[serde(default = "default_lang")]
@@ -102,6 +105,7 @@ struct AppConfig {
 fn default_scale() -> f64 { 1.0 }
 fn default_opacity() -> f64 { 0.92 }
 fn default_true() -> bool { true }
+fn default_reset_format() -> String { "datetime".to_string() }
 fn default_poll() -> u32 { 60 }
 fn default_lang() -> String { "auto".to_string() }
 
@@ -115,6 +119,7 @@ impl Default for AppConfig {
             topmost: true,
             show_reset_inline: true,
             show_weekly_reset_inline: true,
+            reset_format: default_reset_format(),
             poll_seconds: 60,
             language: default_lang(),
         }
@@ -277,6 +282,10 @@ impl AppState {
         i18n::resolve_lang(&self.config.language)
     }
 
+    fn reset_format(&self) -> quota::ResetFormat {
+        quota::ResetFormat::from_str(&self.config.reset_format)
+    }
+
     fn enforce_topmost(&self) {
         let z = if self.config.topmost {
             HWND_TOPMOST
@@ -380,6 +389,7 @@ impl AppState {
             self.config.opacity,
             self.config.show_reset_inline,
             self.config.show_weekly_reset_inline,
+            self.reset_format(),
             self.lang(),
             &self.quota,
         );
@@ -474,9 +484,28 @@ impl AppState {
         let lang = self.lang();
         unsafe {
             let hmenu = CreatePopupMenu();
+            let hreset_fmt = CreatePopupMenu();
             let hscale = CreatePopupMenu();
             let hopacity = CreatePopupMenu();
             let hlang = CreatePopupMenu();
+
+            let active_fmt = self.reset_format();
+            for (idx, &code) in quota::RESET_FORMAT_CODES.iter().enumerate() {
+                let key = if code == "countdown" {
+                    "menu.resetFormat.countdown"
+                } else {
+                    "menu.resetFormat.datetime"
+                };
+                let lbl = to_wide(i18n::t(lang, key));
+                let is_cur = quota::ResetFormat::from_str(code) == active_fmt;
+                let flags = MF_STRING | if is_cur { MF_CHECKED } else { 0 };
+                AppendMenuW(
+                    hreset_fmt,
+                    flags,
+                    (CMD_RESET_FMT_BASE + idx as u32) as usize,
+                    lbl.as_ptr(),
+                );
+            }
 
             for (idx, &sc) in SCALES.iter().enumerate() {
                 let lbl = to_wide(&format!("{}%", (sc * 100.0).round() as i32));
@@ -506,6 +535,10 @@ impl AppState {
             AppendMenuW(hmenu, MF_SEPARATOR, 0, null());
             add(CMD_TOGGLE_RESET, "menu.resetInline", self.config.show_reset_inline);
             add(CMD_TOGGLE_WEEKLY_RESET, "menu.weeklyResetInline", self.config.show_weekly_reset_inline);
+
+            let rf_lbl = to_wide(i18n::t(lang, "menu.resetFormat"));
+            AppendMenuW(hmenu, MF_POPUP, hreset_fmt as usize, rf_lbl.as_ptr());
+
             add(CMD_TOGGLE_TOPMOST, "menu.topmost", self.config.topmost);
 
             let sz_lbl = to_wide(i18n::t(lang, "menu.size"));
@@ -577,6 +610,17 @@ impl AppState {
             self.config.opacity = OPACITIES[idx];
             save_config(&self.config_path, &self.config);
             self.render();
+        } else if (CMD_RESET_FMT_BASE
+            ..CMD_RESET_FMT_BASE + quota::RESET_FORMAT_CODES.len() as u32)
+            .contains(&cmd)
+        {
+            let idx = (cmd - CMD_RESET_FMT_BASE) as usize;
+            self.config.reset_format = quota::RESET_FORMAT_CODES[idx].to_string();
+            save_config(&self.config_path, &self.config);
+            self.render();
+            if self.auto_positioned {
+                self.place_default_position();
+            }
         } else if (CMD_LANG_BASE..CMD_LANG_BASE + i18n::SUPPORTED_CODES.len() as u32).contains(&cmd) {
             let idx = (cmd - CMD_LANG_BASE) as usize;
             self.config.language = i18n::SUPPORTED_CODES[idx].to_string();

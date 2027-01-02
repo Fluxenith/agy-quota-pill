@@ -4,7 +4,7 @@ English | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | [�
 
 Ultra-lightweight, zero-click, always-visible Antigravity model quota monitor for **Windows** and **macOS**.
 
-Displays remaining **5-hour** and **weekly** quotas (with live reset countdowns) for both **Gemini** and **Claude / GPT** model groups, backed exclusively by the official `agy usage --json` CLI (zero token usage, no direct credential file reading).
+Displays remaining **5-hour** and **weekly** quotas (with inline reset date/time or live countdowns) for both **Gemini** and **Claude / GPT** model groups, backed exclusively by the official `agy usage --json` CLI (zero token usage, no direct credential file reading).
 
 ![agy-quota-pill preview](assets/preview.png)
 
@@ -45,7 +45,7 @@ Install the official [Antigravity CLI (`agy`)](https://antigravity.google/docs/g
   - **Hover**: View full local reset timestamps for all 4 buckets.
   - **Left-drag**: Move anywhere across single or multi-monitor setups (position saved automatically).
   - **Mouse wheel**: Scale size (`0.75x` – `1.80x`).
-  - **Right-click** (pill or tray icon): Refresh now, toggle 5h countdown, **size** (`75%`–`180%`), opacity, language, always-on-top, reset position, or one-click **Start with Windows**.
+  - **Right-click** (pill or tray icon): Refresh now, toggle 5h/weekly reset times, switch **reset time format** (`Date & Time` `HH:MM` / `MM/DD HH:MM` vs `Countdown`), **size** (`75%`–`180%`), opacity, language, always-on-top, reset position, or one-click **Start with Windows**.
 
 ### macOS (macOS 12+)
 

@@ -101,8 +101,11 @@ enum I18n {
             case "unit.h": return "%d小時"
             case "unit.m": return "%d分"
             case "menu.refresh": return "立即刷新"
-            case "menu.resetInline": return "顯示 5h 倒數"
-            case "menu.weeklyResetInline": return "顯示每週倒數"
+            case "menu.resetInline": return "顯示 5h 重置時間"
+            case "menu.weeklyResetInline": return "顯示每週重置時間"
+            case "menu.resetFormat": return "重置顯示格式"
+            case "menu.resetFormat.datetime": return "日期時間 (01/03 08:26)"
+            case "menu.resetFormat.countdown": return "倒數計時 (4h43m / 5d2h)"
             case "menu.floatingPill": return "顯示桌面懸浮小膠囊"
             case "menu.pillSize": return "懸浮條大小"
             case "menu.resetPos": return "重設懸浮條位置"
@@ -134,8 +137,11 @@ enum I18n {
             case "unit.h": return "%d小时"
             case "unit.m": return "%d分"
             case "menu.refresh": return "立即刷新"
-            case "menu.resetInline": return "显示 5h 倒计时"
-            case "menu.weeklyResetInline": return "显示每周倒计时"
+            case "menu.resetInline": return "显示 5h 重置时间"
+            case "menu.weeklyResetInline": return "显示每周重置时间"
+            case "menu.resetFormat": return "重置显示格式"
+            case "menu.resetFormat.datetime": return "日期时间 (01/03 08:26)"
+            case "menu.resetFormat.countdown": return "倒计时 (4h43m / 5d2h)"
             case "menu.floatingPill": return "显示桌面悬浮小胶囊"
             case "menu.pillSize": return "悬浮条大小"
             case "menu.resetPos": return "重置悬浮条位置"
@@ -167,8 +173,11 @@ enum I18n {
             case "unit.h": return "%d時間"
             case "unit.m": return "%d分"
             case "menu.refresh": return "今すぐ更新"
-            case "menu.resetInline": return "5時間カウントダウン表示"
-            case "menu.weeklyResetInline": return "週間カウントダウン表示"
+            case "menu.resetInline": return "5時間リセット表示"
+            case "menu.weeklyResetInline": return "週間リセット表示"
+            case "menu.resetFormat": return "リセット表示形式"
+            case "menu.resetFormat.datetime": return "日時 (01/03 08:26)"
+            case "menu.resetFormat.countdown": return "カウントダウン (4h43m / 5d2h)"
             case "menu.floatingPill": return "フローティングバーを表示"
             case "menu.pillSize": return "フローティングサイズ"
             case "menu.resetPos": return "フローティング位置をリセット"
@@ -200,8 +209,11 @@ enum I18n {
             case "unit.h": return "%d시간"
             case "unit.m": return "%d분"
             case "menu.refresh": return "지금 새로고침"
-            case "menu.resetInline": return "5시간 카운트다운 표시"
-            case "menu.weeklyResetInline": return "주간 카운트다운 표시"
+            case "menu.resetInline": return "5시간 초기화 표시"
+            case "menu.weeklyResetInline": return "주간 초기화 표시"
+            case "menu.resetFormat": return "초기화 표시 형식"
+            case "menu.resetFormat.datetime": return "날짜 및 시간 (01/03 08:26)"
+            case "menu.resetFormat.countdown": return "카운트다운 (4h43m / 5d2h)"
             case "menu.floatingPill": return "플로팅 바 표시"
             case "menu.pillSize": return "플로팅 바 크기"
             case "menu.resetPos": return "플로팅 위치 초기화"
@@ -237,8 +249,11 @@ enum I18n {
         case "unit.h": return "%dh"
         case "unit.m": return "%dm"
         case "menu.refresh": return "Refresh Now"
-        case "menu.resetInline": return "Show 5h Countdown"
-        case "menu.weeklyResetInline": return "Show Weekly Countdown"
+        case "menu.resetInline": return "Show 5h Reset Time"
+        case "menu.weeklyResetInline": return "Show Weekly Reset Time"
+        case "menu.resetFormat": return "Reset Time Format"
+        case "menu.resetFormat.datetime": return "Date & Time (01/03 08:26)"
+        case "menu.resetFormat.countdown": return "Countdown (4h43m / 5d2h)"
         case "menu.floatingPill": return "Show Floating Pill"
         case "menu.pillSize": return "Floating Pill Size"
         case "menu.resetPos": return "Reset Floating Position"
@@ -354,6 +369,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let defaults = UserDefaults.standard
     private let keyShowResetInline = "showResetInline"
     private let keyShowWeeklyResetInline = "showWeeklyResetInline"
+    private let keyResetFormat = "resetFormat"
+    private let resetFormats: [String] = ["datetime", "countdown"]
     private let keyShowFloatingPill = "showFloatingPill"
     private let keyPillScale = "pillScale"
     private let keyLanguage = "language"
@@ -372,6 +389,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var showWeeklyResetInline: Bool {
         get { defaults.object(forKey: keyShowWeeklyResetInline) as? Bool ?? true }
         set { defaults.set(newValue, forKey: keyShowWeeklyResetInline) }
+    }
+
+    private var resetFormat: String {
+        get {
+            let v = defaults.string(forKey: keyResetFormat) ?? "datetime"
+            return v == "countdown" ? "countdown" : "datetime"
+        }
+        set { defaults.set(newValue, forKey: keyResetFormat) }
     }
 
     private var showFloatingPill: Bool {
@@ -602,6 +627,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return "\(max(1, totalMins))m"
     }
 
+    private func shortResetLabel(_ date: Date?, omitDateIfToday: Bool) -> String {
+        if resetFormat == "countdown" {
+            return shortCountdown(date)
+        }
+        guard let date = date else { return "" }
+        let df = DateFormatter()
+        if omitDateIfToday && Calendar.current.isDateInToday(date) {
+            df.dateFormat = "HH:mm"
+        } else {
+            df.dateFormat = "MM/dd HH:mm"
+        }
+        return df.string(from: date)
+    }
+
     private func fullCountdown(_ date: Date?, lang: String) -> String {
         guard let date = date else { return I18n.t(lang, "tip.full") }
         let df = DateFormatter()
@@ -672,13 +711,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         add("5h ", font: mutedFont, color: mutedColor)
         add(g5Text, font: boldFont, color: quotaColor(state.g5hPct, forDarkBackground: dark))
         if showResetInline {
-            let s = shortCountdown(state.g5hReset)
+            let s = shortResetLabel(state.g5hReset, omitDateIfToday: true)
             if !s.isEmpty { add(" (\(s))", font: mutedFont, color: mutedColor) }
         }
         add(" \(wkLabel) ", font: mutedFont, color: mutedColor)
         add(gwText, font: boldFont, color: quotaColor(state.gWkPct, forDarkBackground: dark))
         if showWeeklyResetInline {
-            let s = shortCountdown(state.gWkReset)
+            let s = shortResetLabel(state.gWkReset, omitDateIfToday: false)
             if !s.isEmpty { add(" (\(s))", font: mutedFont, color: mutedColor) }
         }
 
@@ -688,13 +727,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         add("5h ", font: mutedFont, color: mutedColor)
         add(c5Text, font: boldFont, color: quotaColor(state.c5hPct, forDarkBackground: dark))
         if showResetInline {
-            let s = shortCountdown(state.c5hReset)
+            let s = shortResetLabel(state.c5hReset, omitDateIfToday: true)
             if !s.isEmpty { add(" (\(s))", font: mutedFont, color: mutedColor) }
         }
         add(" \(wkLabel) ", font: mutedFont, color: mutedColor)
         add(cwText, font: boldFont, color: quotaColor(state.cWkPct, forDarkBackground: dark))
         if showWeeklyResetInline {
-            let s = shortCountdown(state.cWkReset)
+            let s = shortResetLabel(state.cWkReset, omitDateIfToday: false)
             if !s.isEmpty { add(" (\(s))", font: mutedFont, color: mutedColor) }
         }
 
@@ -791,6 +830,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         weeklyResetToggle.target = self
         weeklyResetToggle.state = showWeeklyResetInline ? .on : .off
         menu.addItem(weeklyResetToggle)
+
+        let fmtMenuItem = NSMenuItem(title: I18n.t(lang, "menu.resetFormat"), action: nil, keyEquivalent: "")
+        let fmtSubmenu = NSMenu()
+        for code in resetFormats {
+            let key = (code == "countdown") ? "menu.resetFormat.countdown" : "menu.resetFormat.datetime"
+            let sub = NSMenuItem(
+                title: I18n.t(lang, key),
+                action: #selector(handleSelectResetFormat(_:)),
+                keyEquivalent: ""
+            )
+            sub.target = self
+            sub.representedObject = code
+            sub.state = (resetFormat == code) ? .on : .off
+            fmtSubmenu.addItem(sub)
+        }
+        fmtMenuItem.submenu = fmtSubmenu
+        menu.addItem(fmtMenuItem)
 
         let pillToggle = NSMenuItem(title: I18n.t(lang, "menu.floatingPill"), action: #selector(handleToggleFloatingPill), keyEquivalent: "")
         pillToggle.target = self
@@ -924,6 +980,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func handleToggleWeeklyResetInline() {
         showWeeklyResetInline.toggle()
         renderUI()
+    }
+
+    @objc private func handleSelectResetFormat(_ sender: NSMenuItem) {
+        if let code = sender.representedObject as? String {
+            resetFormat = code
+            renderUI()
+        }
     }
 
     @objc private func handleToggleFloatingPill() {
